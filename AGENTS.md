@@ -1,5 +1,8 @@
 # Hien’s Nha — instructions for code changes
 
+Current owner decision (2026-12-05): [Lightweight governance](docs/decisions/0022-lightweight-governance.md) supersedes project-backup/encryption and commit/checkpoint-push restrictions. GitHub is authoritative; owner accepts no-independent-backup risk. Preserve existing backups/evidence, secrets and functional application-data recovery/security gates. Local testing first; ready-PR/main checks remain mandatory. Target $0 net paid/month; shared $10 budget, approval before exceeding. No extra review/backup cycle or production action is authorized by this policy.
+
+
 Read `docs/project/README.md`, `business.md`, `architecture.md` and `development.md` before implementing features. Read `docs/project/requests.md` for help-request changes. These describe the current system; numbered root design documents are the initial baseline.
 
 - Preserve user commits and new bot archives; update from main and work on a feature branch. Never overwrite uploaded assets or force-push main.

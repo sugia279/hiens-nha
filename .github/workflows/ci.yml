@@ -2,12 +2,22 @@ name: CI
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
+
+  workflow_dispatch:
+  merge_group:
+    types: [checks_requested]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 jobs:
   check:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Quality gates
     runs-on: ubuntu-latest
 
@@ -18,6 +28,9 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Verify CI acceptance cannot pass skipped quality jobs
+        run: python3 scripts/check_ci_policy.py
 
       - name: Clean install
         run: npm ci
@@ -84,3 +97,17 @@ jobs:
           npm run check:lighthouse
           npx playwright install --with-deps chromium
           npx playwright test --config playwright.root.config.ts
+
+  verification:
+    name: CI verification
+    if: always()
+    needs: [check]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require actual quality success
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft || false }}
+          JOB_0: ${{ needs.check.result }}
+        run: |
+          test "$PR_DRAFT" != true
+          test "$JOB_0" = success

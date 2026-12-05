@@ -1,12 +1,22 @@
 name: Backend foundation checks
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft, edited]
   push:
     branches: [main]
+  workflow_dispatch:
+  merge_group:
+    types: [checks_requested]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 permissions:
   contents: read
 jobs:
   contracts:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +42,7 @@ jobs:
           fi
           test "$packet_hash_before" = "$(sha256sum backend-test-results/hosted-import-packet-ci.json)"
   local-stack:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Local Supabase and browser pilot
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -107,3 +118,19 @@ jobs:
       - name: Stop local stack
         if: always()
         run: npx supabase stop --no-backup
+
+  verification:
+    name: Backend verification
+    if: always()
+    needs: [contracts, local-stack]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require actual quality success
+        env:
+          PR_DRAFT: ${{ github.event.pull_request.draft || false }}
+          JOB_0: ${{ needs.contracts.result }}
+          JOB_1: ${{ needs['local-stack'].result }}
+        run: |
+          test "$PR_DRAFT" != true
+          test "$JOB_0" = success
+          test "$JOB_1" = success
