@@ -32,7 +32,7 @@ const vi = localeFromPath(Astro.url.pathname) === 'vi';
 </section>
 <script>
 import { parseTags } from '../../lib/submission-fields.mjs';
-import {categoryTags} from '../../lib/content-categories';
+import { categoryTags } from '../../lib/publication-category-tags';
 import { normalizeMediaUrl, mediaMarker } from '../../lib/media-links.mjs';
 import { onPageMount } from '../../lib/page-lifecycle';
 onPageMount(() => {

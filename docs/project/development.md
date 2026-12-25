@@ -152,3 +152,9 @@ The Home composer uses an explicit touch/keyboard-friendly autocomplete of
 active Home categories, matching Vietnamese text with or without accents.
 New names can still be typed and are registered during post submission
 (not merely on focus/blur). Other taxonomy pickers are unchanged.
+
+Keep active Home feed state and publication tag helpers in their own modules
+rather than the site-wide taxonomy bundle. The Graph route uses the taxonomy
+for its navigation, not Home category discovery or publication tag handling.
+The existing full-reachable-graph JavaScript budget remains strictly <600,000
+bytes per route; no budget exception or counting change.

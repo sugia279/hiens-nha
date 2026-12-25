@@ -12,9 +12,10 @@ import {
 import { mediaEmbed } from '../../../supabase/functions/_shared/domain/media-links.mjs';
 import { renderMarkdown } from './safe-preview';
 import { mountComments } from '../comments/controller';
-import { homePostCategory, homeCategoryFromId, matchesHomeCategory } from '../../lib/home-post-categories';
+import { homePostCategory, homeCategoryFromId, matchesHomeCategory, homeCategoryState } from '../../lib/home-post-categories';
 import { categoryCatalogue } from '../../lib/category-catalogue';
-import { categoryTags, categoryLabel, defaultCategories, displayCategory, findCategory, matchesCategory } from '../../lib/content-categories';
+import { categoryLabel, defaultCategories, displayCategory, findCategory } from '../../lib/content-categories';
+import { categoryTags, matchesCategory } from '../../lib/publication-category-tags';
 export function mountPublications(
   panel: HTMLElement,
   runtime: Pick<BackendRuntime, 'api' | 'subscribe' | 'current'> & Partial<Pick<BackendRuntime, 'signIn' | 'signOut' | 'ensureSocialIdentity'>>,
@@ -52,10 +53,11 @@ export function mountPublications(
   const homeCategoryFilter = homeFeed ? panel.querySelector<HTMLElement>('[data-home-category-filter]') : null;
   const homeFilterId = () => new URLSearchParams(location.search).get('category');
   const catalogue = categoryCatalogue(runtime);
-  const stopHomeCategories = homeCategoryFilter ? catalogue.subscribeActiveHomePosts(() => {
+  const homeCategories = homeCategoryState(runtime);
+  const stopHomeCategories = homeCategoryFilter ? homeCategories.subscribe(() => {
     const selectedId = homeFilterId();
     const selected = selectedId ? homeCategoryFromId(selectedId, catalogue.items())?.id ?? selectedId : null;
-    const categories = catalogue.activeHomePosts();
+    const categories = homeCategories.items();
     const active = document.activeElement?.getAttribute('data-home-category-id');
     const links = [{id: '', label: 'All'}, ...categories.map(category => ({id: category.id, label: displayCategory(category, vi)}))];
     homeCategoryFilter.replaceChildren(...links.map(category => {
@@ -188,7 +190,7 @@ export function mountPublications(
   }
   function populate(row: Publication | null) {
     generation++;
-    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
+    if (homeCategoryFilter) { homeCategoryGeneration++; homeCategories.set([]); }
     loading = false;
     if (timer) clearTimeout(timer);
     current = row;
@@ -513,7 +515,7 @@ export function mountPublications(
           const category = homePostCategory(row.payload.category, catalogue.items());
           if (category) categories.set(category.id, category);
         }
-        catalogue.setActiveHomePosts([...categories.values()].filter((c): c is NonNullable<typeof c> => !!c));
+        homeCategories.set([...categories.values()].filter((c): c is NonNullable<typeof c> => !!c));
         const next = page.nextCursor;
         if (!next || visited.has(next)) return;
         visited.add(next);
@@ -587,7 +589,7 @@ export function mountPublications(
   function displayFilter(label: string) { return copy('Danh mục: ','Category: ') + label; }
   async function reload() {
     generation++;
-    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
+    if (homeCategoryFilter) { homeCategoryGeneration++; homeCategories.set([]); }
     loading = false;
     clearMedia();
     list.replaceChildren();
@@ -773,7 +775,7 @@ export function mountPublications(
   return () => {
     generation++;
     stopHomeCategories?.();
-    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
+    if (homeCategoryFilter) { homeCategoryGeneration++; homeCategories.set([]); }
     if (timer) clearTimeout(timer);
     window.removeEventListener('home-publication-published', refreshHome);
     composerEvents.abort();

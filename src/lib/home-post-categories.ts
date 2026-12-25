@@ -19,3 +19,19 @@ export function matchesHomeCategory(value: unknown, category: ContentCategory, c
   const actual = homePostCategory(value, catalogue);
   return !!actual && (actual.id === category.id || actual.label.toLocaleLowerCase('vi') === category.label.toLocaleLowerCase('vi'));
 }
+
+// Home-only state: do not add feed-specific observers to the global taxonomy bundle.
+const homeStates = new WeakMap<object, ReturnType<typeof createHomeCategoryState>>();
+function createHomeCategoryState() {
+  let categories: ContentCategory[] = [];
+  const listeners = new Set<() => void>();
+  return {
+    items: () => categories,
+    subscribe(fn: () => void) { listeners.add(fn); fn(); return () => { listeners.delete(fn); }; },
+    set(next: ContentCategory[]) { categories = next; listeners.forEach(fn => fn()); },
+  };
+}
+export function homeCategoryState(runtime: object) {
+  if (!homeStates.has(runtime)) homeStates.set(runtime, createHomeCategoryState());
+  return homeStates.get(runtime)!;
+}

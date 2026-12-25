@@ -1,4 +1,4 @@
-import { categoryCatalogue } from '../../lib/category-catalogue';
+import { homeCategoryState } from '../../lib/home-post-categories';
 import type { BackendRuntime } from '../../lib/auth/runtime';
 
 const searchText = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('vi').replace(/đ/g, 'd');
@@ -9,7 +9,7 @@ export function mountHomeCategoryAutocomplete(input: HTMLInputElement, runtime: 
   const list: HTMLElement = container;
   list.setAttribute('role', 'listbox');
   list.setAttribute('aria-label', list.dataset.suggestionLabel ?? input.labels?.[0]?.textContent?.trim() ?? 'Category'); // Interactive list is mounted only when autocomplete is active.
-  const catalogue = categoryCatalogue(runtime);
+  const categories = homeCategoryState(runtime);
   let selected = -1, query = '', open = false;
   const choices = () => Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));
   function close() {
@@ -27,7 +27,7 @@ export function mountHomeCategoryAutocomplete(input: HTMLInputElement, runtime: 
   }
   function draw() {
     if (!open || signal.aborted) return;
-    const options = catalogue.activeHomePosts().filter(c => c.label.length <= 40 && searchText(c.label).includes(searchText(query)));
+    const options = categories.items().filter(c => c.label.length <= 40 && searchText(c.label).includes(searchText(query)));
     list.replaceChildren(...options.map((category, i) => {
       const option = document.createElement('div');
       option.id = input.id + '-choice-' + i; option.setAttribute('role', 'option');
@@ -68,6 +68,6 @@ export function mountHomeCategoryAutocomplete(input: HTMLInputElement, runtime: 
       event.preventDefault(); event.stopPropagation(); close();
     }
   }, { signal });
-  const stop = catalogue.subscribeActiveHomePosts(draw);
+  const stop = categories.subscribe(draw);
   return () => { stop(); close(); list.replaceChildren(); };
 }

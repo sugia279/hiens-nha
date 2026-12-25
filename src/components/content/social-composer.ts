@@ -6,7 +6,8 @@ import { maxPostFileBytes, mediaReferences, validMediaLayout, type MediaReferenc
 import { ImagePreparationError, preparePostImage } from '../../lib/api/prepare-post-image';
 import { ApiError } from '../../../supabase/functions/_shared/contracts';
 import { categoryCatalogue } from '../../lib/category-catalogue';
-import { categoryTags, categoryLabel, findCategory } from '../../lib/content-categories';
+import { categoryLabel, findCategory } from '../../lib/content-categories';
+import { categoryTags } from '../../lib/publication-category-tags';
 export function mountSocialComposer(root:HTMLElement,runtime:Pick<BackendRuntime,'api'|'current'|'subscribe'>){
  const vi=root.dataset.locale==='vi',copy=(a:string,b:string)=>vi?a:b;
  const dialog=root.querySelector<HTMLDialogElement>('[data-status-dialog]')!,form=root.querySelector<HTMLFormElement>('form')!,thought=root.querySelector<HTMLTextAreaElement>('[data-home-thought]')!;
