@@ -131,3 +131,7 @@ The later authorized rollout in that record supersedes its initial pending-migra
 ### Home category links
 
 Home's feed has a public category link row below its account controls. `All` removes the category query; each post-category link uses the existing catalogue ID on the current VI/EN Home route. The existing publication read view and cursor remain authoritative: visitors see public posts, the owner also sees their own private posts. Filtering matches the existing category/tag rules after each page is loaded; an unmatched page with a remaining cursor retains More. No new database fields, grants or API endpoints are required. Browser coverage uses disposable mock API fixtures for category links, pagination, language and owner logout.
+
+### Dependency audit compatibility (25 December 2026)
+
+The all-scope lockfile audit found seven advisories with the unchanged dependency tree. Keep Astro 7.4.12 and SVGO 4.1.0; avoid a forced Astro downgrade. The scoped SVGO selector overrides pin css-select 7.0.0, css-what 8.1.0, and its domutils 4.1.2; semver is pinned to 7.8.6. These selector versions cross SVGO's declared dependency ranges, so remove the overrides when compatible patched upstream versions are released, after re-running the audit, SVG selector regression, typecheck, builds, and CI. No advisory exclusions or quality-gate changes. The SVG regression checks ordinary selector matching and style inlining; the npm audit is a point-in-time package advisory check, not a comprehensive security assessment.
