@@ -1,5 +1,6 @@
 import {expect,it} from 'vitest';
-import {categoryLabel,categoryIdentity,categoryTags,categoryDestination,defaultCategories,findCategory,matchesCategory} from '../../src/lib/content-categories';
+import { categoryLabel, categoryIdentity, categoryDestination, defaultCategories, findCategory } from '../../src/lib/content-categories';
+import { categoryTags, matchesCategory } from '../../src/lib/publication-category-tags';
 import {photoRecordSchema} from '../../src/lib/photo-record';
 import {primaryNavigation} from '../../src/config/navigation';
 

@@ -8,6 +8,8 @@ for (const locale of ['vi', 'en']) {
     const path = `/hiens-nha/${locale === 'en' ? 'en/' : ''}`;
     const categoryId = 'cat-10000000-0000-0000-0000-000000000001';
     const category = { id: categoryId, scope: 'posts', label: 'Tản mạn', label_en: null };
+    const unused = { id: 'cat-10000000-0000-0000-0000-000000000002', scope: 'posts', label: 'Chia sẽ', label_en: null };
+    const privateOnly = { id: 'cat-10000000-0000-0000-0000-000000000003', scope: 'posts', label: 'Riêng tư', label_en: null };
     const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: homeAuthorId, exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url'), 'fixture'].join('.');
     const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'GET,POST,OPTIONS' };
     const row = (n: number, title: string, label: string, published: boolean, author = homeAuthorId) => ({
@@ -19,6 +21,8 @@ for (const locale of ['vi', 'en']) {
     });
     const project = row(1, 'Public project', 'Dự Án', true);
     const reflection = row(2, 'Public reflection', 'Tản mạn', true);
+    reflection.payload.tags.push('Chia sẽ'); // obsolete tag from an earlier category
+    const privateCategory = row(5, 'Private category', 'Riêng tư', false);
     const hidden = row(3, 'Private reflection', 'Tản mạn', false);
     const visitor = row(4, 'Visitor reflection', 'Tản mạn', true, '40000000-0000-0000-0000-000000000001');
     await context.route('**/auth/v1/authorize?**', async route => {
@@ -31,7 +35,7 @@ for (const locale of ['vi', 'en']) {
     }, headers }));
     await context.route('**/auth/v1/logout?**', route => route.fulfill({ status: 204, headers }));
     await context.route('**/rest/v1/rpc/**', route => route.fulfill({
-      json: route.request().url().endsWith('content_categories_read') ? [...defaultCategories, category] :
+      json: route.request().url().endsWith('content_categories_read') ? [...defaultCategories, category, unused, privateOnly] :
         route.request().url().endsWith('post_reactions_read') ? [] : { version: 0, value: null }, headers,
     }));
     await context.route('**/functions/v1/api/v1/**', route => {
@@ -42,7 +46,7 @@ for (const locale of ['vi', 'en']) {
       if (url.pathname.endsWith('/posts')) {
         if (url.searchParams.get('view') === 'mine') {
           expect(route.request().headers().authorization).toBe(`Bearer ${token}`);
-          return route.fulfill({ json: { items: [project, reflection, hidden], nextCursor: null }, headers });
+          return route.fulfill({ json: { items: [project, reflection, hidden, privateCategory], nextCursor: null }, headers });
         }
         return route.fulfill({ json: url.searchParams.get('cursor')
           ? { items: [reflection, visitor], nextCursor: null } : { items: [project], nextCursor: 'next-page' }, headers });
@@ -58,6 +62,9 @@ for (const locale of ['vi', 'en']) {
     await expect(cards.first()).toContainText('Public project');
     await expect(nav.getByRole('link', { name: locale === 'vi' ? 'Dự Án' : 'Projects', exact: true })).toBeVisible();
     await expect(nav.getByRole('link', { name: locale === 'vi' ? 'Phong cảnh' : 'Scenery' })).toHaveCount(0);
+    await expect(filter).toBeVisible(); // discovered on the second page, before More
+    await expect(nav.getByRole('link', { name: 'Chia sẽ', exact: true })).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Riêng tư', exact: true })).toHaveCount(0);
     await filter.click();
     await expect(page).toHaveURL(`http://127.0.0.1:4321${path}?category=${categoryId}`);
     await expect(filter).toHaveAttribute('aria-current', 'page');
@@ -77,8 +84,29 @@ for (const locale of ['vi', 'en']) {
     await expect(page.locator('[data-owner-sign-out]')).toBeVisible();
     await expect(cards).toHaveCount(2);
     await expect(cards.last()).toContainText('Private reflection');
+    await expect(nav.getByRole('link', { name: 'Riêng tư', exact: true })).toBeVisible();
+    await page.locator('[data-home-thought]').click();
+    const input = page.locator('#status-category');
+    await input.click();
+    const suggestions = page.locator('[data-home-category-suggestions]');
+    await expect(suggestions).toBeVisible();
+    await expect(suggestions.getByRole('option', {name:'Chia sẽ', exact:true})).toHaveCount(0);
+    await input.fill('tan');
+    await expect(suggestions.getByRole('option')).toHaveCount(1);
+    await input.press('ArrowDown');
+    await input.press('Enter');
+    await expect(input).toHaveValue('Tản mạn');
+    await input.fill('tan');
+    await suggestions.getByRole('option', {name:'Tản mạn'}).click();
+    await expect(input).toHaveValue('Tản mạn');
+    await expect(suggestions).toBeHidden();
+    await input.fill('New category');
+    await expect(input).toHaveValue('New category');
+    await expect(suggestions).toBeHidden();
+    await page.locator('[data-status-close]').click();
     await page.locator('[data-owner-sign-out]').click();
     await expect(cards).toHaveCount(0);
+    await expect(nav.getByRole('link', { name: 'Riêng tư', exact: true })).toHaveCount(0);
     await expect(more).toBeVisible();
     await expect(filter).toHaveAttribute('aria-current', 'page');
     await more.click();

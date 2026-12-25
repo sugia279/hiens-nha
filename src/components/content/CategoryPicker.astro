@@ -2,13 +2,14 @@
 import { defaultCategories, displayCategory, type CategoryScope } from '../../lib/content-categories';
 interface Props { scope: CategoryScope; name: string; id: string; vi: boolean; value?: string; label?: string }
 const { scope, name, id, vi, value = '', label = vi ? 'Danh mục' : 'Category' } = Astro.props;
+const home = id === 'status-category';
 ---
 <div class="category-picker">
   <label for={id}>{label} <span>{vi ? '(chọn hoặc nhập tên mới)' : '(choose or enter a new name)'}</span></label>
-  <input id={id} name={name} type="text" list={`${id}-options`} data-taxonomy-input={scope} maxlength="40" value={value} autocomplete="off" required />
-  <datalist id={`${id}-options`} data-taxonomy-options={scope}>
+  <input id={id} name={name} type="text" list={home ? undefined : `${id}-options`} data-taxonomy-input={scope} data-home-category-input={home ? 'true' : undefined} role={home ? 'combobox' : undefined} aria-autocomplete={home ? 'list' : undefined} aria-expanded={home ? 'false' : undefined} aria-controls={home ? `${id}-suggestions` : undefined} maxlength="40" value={value} autocomplete="off" required />
+  {home ? <div id={`${id}-suggestions`} class="category-suggestions" data-home-category-suggestions data-suggestion-label={label} hidden></div> : <datalist id={`${id}-options`} data-taxonomy-options={scope}>
     {defaultCategories.filter(c => c.scope === scope).map(c => <option value={c.label} label={displayCategory(c,vi)} />)}
-  </datalist>
+  </datalist>}
   <p data-category-feedback role="status" aria-live="polite"></p>
 </div>
 <script>
@@ -18,6 +19,10 @@ const { scope, name, id, vi, value = '', label = vi ? 'Danh mục' : 'Category' 
  .category-picker { display: grid; gap: .35rem; }
  label { font-weight: 600; } label span { font-size: .8rem; font-weight: 400; }
  input { width: 100%; padding: .6rem; border: 1px solid #94a3b8; border-radius: .4rem; background: white; color: #0f172a; }
+ .category-suggestions { max-height: 12rem; overflow-y: auto; border: 1px solid #cbd5e1; border-radius: .5rem; background: white; }
+ .category-suggestions[hidden] { display: none; }
+ .category-suggestions :global([role="option"]) { display: block; padding: .7rem .8rem; min-height: 44px; cursor: pointer; color: #0f172a; }
+ .category-suggestions :global([aria-selected="true"]), .category-suggestions :global([role="option"]:hover) { background: #e5f5ef; }
  p { margin: 0; font-size: .8rem; color: #b45309; } p:empty { display: none; }
  input:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
 </style>

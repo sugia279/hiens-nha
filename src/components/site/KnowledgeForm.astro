@@ -29,7 +29,7 @@ const series = [...new Set(sharedKnowledge.map(item => item.series).filter(Boole
 <script>
 import { knowledgeMarker, validateKnowledge } from '../../lib/knowledge-submissions.mjs';
 import { parseTags, submissionUrl } from '../../lib/submission-fields.mjs';
-import { categoryTags } from '../../lib/content-categories';
+import { categoryTags } from '../../lib/publication-category-tags';
 import { onPageMount } from '../../lib/page-lifecycle';
 onPageMount(() => {
 
