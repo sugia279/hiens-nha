@@ -151,3 +151,36 @@ it('confirms Home deletion, cancels without a mutation, and sends the version-ch
   await vi.waitFor(()=>expect(panel.querySelector('.social-post-card')).toBeNull());expect(api.publicationAction).toHaveBeenCalledTimes(1);expect(api.publicationAction).toHaveBeenCalledWith('posts',row.id,'delete',{expectedVersion:7},expect.any(String));
  }finally{stop();window.confirm=previousConfirm;}
 });
+
+it('filters Home pages using the shared catalogue and preserves owner/public read boundaries', async () => {
+ const previousUrl = location.href;
+ const category = {id:'cat-10000000-0000-0000-0000-000000000001',scope:'posts',label:'Tản mạn',label_en:null};
+ window.history.replaceState(null,'','?category='+category.id);
+ document.body.innerHTML='<section data-mode="list" data-feature="posts" data-home-feed="true" data-locale="vi" data-base="/hiens-nha/" data-epoch="1"><button data-owner-sign-out hidden></button><nav data-home-category-filter hidden></nav><p data-feature-status></p><div data-feature-list></div><div data-publication-preview></div><button data-feature-more></button><button data-feature-refresh></button></section>';
+ const panel=document.querySelector('section')!;
+ const row=(n:number, label:string, published:boolean, author=homeAuthorId)=>({id:'20000000-0000-0000-0000-'+String(n).padStart(12,'0'),entity_id:crypto.randomUUID(),author_id:author,published_revision:published?1:null,created_at:'2026-11-20T00:00:00Z',payload:{title:label,body:published?'Public fixture':'Private fixture',tags:[label],category:label}});
+ const project=row(1,'Dự Án',true), reflection=row(2,'Tản mạn',true), hidden=row(3,'Tản mạn',false), visitor=row(4,'Tản mạn',true,'visitor');
+ let snapshot:AuthSnapshot={user:{id:homeAuthorId,role:'owner'},busy:false,error:null};
+ let listener:(value:AuthSnapshot)=>void=()=>{};
+ const api={featureState:vi.fn().mockResolvedValue({source:'api',epoch:1,writes_enabled:true}),contentCategories:vi.fn().mockResolvedValue([category]),
+   publications:vi.fn().mockImplementation(async(_feature,view,cursor)=>view==='mine'?{items:[project,reflection,hidden],nextCursor:null}:cursor?{items:[reflection,visitor],nextCursor:null}:{items:[project],nextCursor:'next'}),
+   postReactions:vi.fn().mockResolvedValue([])};
+ const runtime={api,current:()=>snapshot,subscribe(fn:typeof listener){listener=fn;fn(snapshot);return()=>{};}} as unknown as BackendRuntime;
+ const stop=mountPublications(panel,runtime);
+ try {
+   await vi.waitFor(()=>expect(panel.querySelectorAll('.social-post-card')).toHaveLength(2));
+   expect(panel.querySelector('[data-home-category-filter] [aria-current="page"]')?.textContent).toBe('Tản mạn');
+   expect(panel.querySelector<HTMLAnchorElement>('[data-home-category-id=""]')?.search).toBe('');
+   expect(panel.querySelector('[data-home-category-id="family"]')).toBeNull();
+   expect(panel.textContent).toContain('Private fixture');
+   snapshot={user:null,busy:false,error:null};listener(snapshot);
+   await vi.waitFor(()=>expect(panel.querySelector<HTMLButtonElement>('[data-feature-more]')!.hidden).toBe(false));
+   expect(panel.querySelectorAll('.social-post-card')).toHaveLength(0);
+   expect(panel.textContent).not.toContain('Private fixture');
+   expect(panel.querySelector('[data-feature-status]')?.textContent).toContain('Xem thêm');
+   panel.querySelector<HTMLButtonElement>('[data-feature-more]')!.click();
+   await vi.waitFor(()=>expect(panel.querySelectorAll('.social-post-card')).toHaveLength(1));
+   expect(api.publications.mock.calls.map(call=>call.slice(1))).toEqual([['mine',null],['public',null],['public','next']]);
+   expect(panel.querySelector('[data-feature-more]')?.hasAttribute('hidden')).toBe(true);
+ } finally {stop();window.history.replaceState(null,'',previousUrl);}
+});
