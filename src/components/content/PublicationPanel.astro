@@ -37,6 +37,7 @@ const { vi, mode, feature = 'posts', epoch = 1, ownerOnly = false, homeFeed = fa
   {(mode === 'editor' || mode === 'reader') && <AuthPanel vi={vi} />}
   {homeFeed && <button type="button" data-owner-sign-out hidden>{vi?'Đăng xuất':'Sign out'}</button>}
   {homeFeed && <button type="button" data-change-identity hidden>{vi?'Đổi tên / tài khoản':'Change name / account'}</button>}
+  {homeFeed && <nav class="home-category-filter" data-home-category-filter aria-label={vi ? 'Lọc loại bài viết' : 'Filter posts by category'} hidden></nav>}
   <p data-feature-status role="status" aria-live="polite">
     {vi ? 'Chức năng API chưa bật.' : 'API feature is not enabled.'}
   </p>
@@ -229,6 +230,32 @@ const { vi, mode, feature = 'posts', epoch = 1, ownerOnly = false, homeFeed = fa
   }
   [hidden] {
     display: none;
+  }
+  .home-category-filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem 1rem;
+    margin: 0.5rem 0;
+  }
+  .home-category-filter[hidden] { display: none; }
+  :global(.home-category-filter a) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: #35685b;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+    overflow-wrap: anywhere;
+  }
+  :global(.home-category-filter a[aria-current="page"]) {
+    color: #174b3c;
+    font-weight: 700;
+    text-decoration-thickness: 2px;
+  }
+  :global(.home-category-filter a:focus-visible) {
+    outline: 2px solid #174b3c;
+    outline-offset: 2px;
   }
   .toolbar {
     display: flex;

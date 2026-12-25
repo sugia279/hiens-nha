@@ -127,3 +127,7 @@ Run `node node_modules/vitest/vitest.mjs run tests/unit/content-categories.test.
 
 Keep gallery rendering in the Photos entry and editable picker behavior in the `CategoryPicker` entry; the site-wide menu controller shares their in-memory catalogue without importing those entries. The route budget counts lazy imports too, so a conditional dynamic import from the global controller would still charge every route. Preserve page-lifecycle disposal and test Graph → custom album → VI/EN navigation. See the [20 November verification checkpoint](navigation-categories-verification-2026-11-20.md) for local results, Windows workarounds and pending hosted migrations.
 The later authorized rollout in that record supersedes its initial pending-migration and user-managed-Git checkpoint. Do not replay either migration on staging or production.
+
+### Home category links
+
+Home's feed has a public category link row below its account controls. `All` removes the category query; each post-category link uses the existing catalogue ID on the current VI/EN Home route. The existing publication read view and cursor remain authoritative: visitors see public posts, the owner also sees their own private posts. Filtering matches the existing category/tag rules after each page is loaded; an unmatched page with a remaining cursor retains More. No new database fields, grants or API endpoints are required. Browser coverage uses disposable mock API fixtures for category links, pagination, language and owner logout.

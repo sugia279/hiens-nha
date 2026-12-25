@@ -13,7 +13,7 @@ import { mediaEmbed } from '../../../supabase/functions/_shared/domain/media-lin
 import { renderMarkdown } from './safe-preview';
 import { mountComments } from '../comments/controller';
 import { categoryCatalogue } from '../../lib/category-catalogue';
-import { categoryTags, categoryLabel, defaultCategories, findCategory, matchesCategory } from '../../lib/content-categories';
+import { categoryTags, categoryLabel, defaultCategories, displayCategory, findCategory, matchesCategory } from '../../lib/content-categories';
 export function mountPublications(
   panel: HTMLElement,
   runtime: Pick<BackendRuntime, 'api' | 'subscribe' | 'current'> & Partial<Pick<BackendRuntime, 'signIn' | 'signOut' | 'ensureSocialIdentity'>>,
@@ -48,6 +48,32 @@ export function mountPublications(
   const legacyAnchors = JSON.parse(
     panel.dataset.legacyAnchors ?? '{}',
   ) as Record<string, string>;
+  const homeCategoryFilter = homeFeed ? panel.querySelector<HTMLElement>('[data-home-category-filter]') : null;
+  const homeFilterId = () => new URLSearchParams(location.search).get('category');
+  const catalogue = categoryCatalogue(runtime);
+  const stopHomeCategories = homeCategoryFilter ? catalogue.subscribe(() => {
+    const selected = homeFilterId();
+    const categories = catalogue.items().filter(category => category.scope === 'posts');
+    const active = document.activeElement?.getAttribute('data-home-category-id');
+    const links = [{id: '', label: 'All'}, ...categories.map(category => ({id: category.id, label: displayCategory(category, vi)}))];
+    homeCategoryFilter.replaceChildren(...links.map(category => {
+      const anchor = document.createElement('a');
+      const target = new URL(location.href);
+      target.hash = '';
+      if (category.id) target.searchParams.set('category', category.id);
+      else target.searchParams.delete('category');
+      anchor.href = target.pathname + target.search;
+      anchor.dataset.homeCategoryId = category.id;
+      anchor.textContent = category.label;
+      anchor.setAttribute('data-original-content', '');
+      if (category.id === (selected ?? '')) anchor.setAttribute('aria-current', 'page');
+      return anchor;
+    }));
+    homeCategoryFilter.hidden = false;
+    if (active !== null && active !== undefined) {
+      Array.from(homeCategoryFilter.querySelectorAll('a')).find(anchor => anchor.dataset.homeCategoryId === active)?.focus();
+    }
+  }) : null;
   const form = panel.querySelector<HTMLFormElement>(
     'form[data-publication-form]',
   );
@@ -469,7 +495,7 @@ export function mountPublications(
     loading = true;
     const tag = generation;
     try {
-      const filterId = mode === 'list' && !homeFeed ? panel.dataset.filterCategory ?? new URLSearchParams(location.search).get('category') : null;
+      const filterId = mode === 'list' ? (homeFeed ? homeFilterId() : panel.dataset.filterCategory ?? new URLSearchParams(location.search).get('category')) : null;
       let filter = filterId ? categoryCatalogue(runtime).items().find(c => c.id === filterId && c.scope === feature) : undefined;
       if (filterId && !filter) {
         await categoryCatalogue(runtime).refresh();
@@ -505,7 +531,7 @@ export function mountPublications(
       ) {
         const legacy = await runtime.api.publication('posts', oldId);
         if (tag !== generation) return;
-        card(legacy);
+        if (!homeFeed || !filter || matchesCategory(legacy.payload, filter)) card(legacy);
       }
       if (oldId)
         document
@@ -513,7 +539,7 @@ export function mountPublications(
           ?.scrollIntoView({ block: 'start' });
       cursor = page.nextCursor;
       more.hidden = !cursor;
-      if (filter) { tell(list.childElementCount ? displayFilter(filter.label) : copy(cursor ? 'Chưa có nội dung phù hợp ở trang này. Chọn Xem thêm.' : 'Chưa có nội dung trong danh mục này.',cursor ? 'No matches on this page. Select More.' : 'No content in this category yet.')); return; }
+      if (filter) { tell(list.childElementCount ? displayFilter(displayCategory(filter, vi)) : copy(cursor ? 'Chưa có nội dung phù hợp ở trang này. Chọn Xem thêm.' : 'Chưa có nội dung trong danh mục này.',cursor ? 'No matches on this page. Select More.' : 'No content in this category yet.')); return; }
       tell(homeFeed && !list.childElementCount ? copy(cursor ? 'Chưa có bài của Hiển trong trang này; chọn Xem thêm.' : 'Chưa có bài đăng của Hiển.', cursor ? 'No posts by Hien on this page; select More.' : 'No posts by Hien yet.') : homeFeed ? '' : copy('Đã tải nội dung.', 'Content loaded.'));
     } catch (error) {
       if (tag === generation) fail(error);
@@ -708,6 +734,7 @@ export function mountPublications(
   });
   return () => {
     generation++;
+    stopHomeCategories?.();
     if (timer) clearTimeout(timer);
     window.removeEventListener('home-publication-published', refreshHome);
     composerEvents.abort();
