@@ -7,7 +7,8 @@ export function mountHomeCategoryAutocomplete(input: HTMLInputElement, runtime: 
   const container = input.closest('.category-picker')?.querySelector<HTMLElement>('[data-home-category-suggestions]');
   if (!container) return () => {};
   const list: HTMLElement = container;
-  list.setAttribute('role', 'listbox'); // Interactive list is mounted only when autocomplete is active.
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', list.dataset.suggestionLabel ?? input.labels?.[0]?.textContent?.trim() ?? 'Category'); // Interactive list is mounted only when autocomplete is active.
   const catalogue = categoryCatalogue(runtime);
   let selected = -1, query = '', open = false;
   const choices = () => Array.from(list.querySelectorAll<HTMLElement>('[role="option"]'));

@@ -16,5 +16,6 @@ export function homeCategoryFromId(id: string, catalogue: readonly ContentCatego
 }
 
 export function matchesHomeCategory(value: unknown, category: ContentCategory, catalogue: readonly ContentCategory[]) {
-  return homePostCategory(value, catalogue)?.id === category.id;
+  const actual = homePostCategory(value, catalogue);
+  return !!actual && (actual.id === category.id || actual.label.toLocaleLowerCase('vi') === category.label.toLocaleLowerCase('vi'));
 }
