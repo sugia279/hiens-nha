@@ -7,7 +7,7 @@ const home = id === 'status-category';
 <div class="category-picker">
   <label for={id}>{label} <span>{vi ? '(chọn hoặc nhập tên mới)' : '(choose or enter a new name)'}</span></label>
   <input id={id} name={name} type="text" list={home ? undefined : `${id}-options`} data-taxonomy-input={scope} data-home-category-input={home ? 'true' : undefined} role={home ? 'combobox' : undefined} aria-autocomplete={home ? 'list' : undefined} aria-expanded={home ? 'false' : undefined} aria-controls={home ? `${id}-suggestions` : undefined} maxlength="40" value={value} autocomplete="off" required />
-  {home ? <div id={`${id}-suggestions`} class="category-suggestions" data-home-category-suggestions role="listbox" aria-label={label} hidden></div> : <datalist id={`${id}-options`} data-taxonomy-options={scope}>
+  {home ? <div id={`${id}-suggestions`} class="category-suggestions" data-home-category-suggestions aria-label={label} hidden></div> : <datalist id={`${id}-options`} data-taxonomy-options={scope}>
     {defaultCategories.filter(c => c.scope === scope).map(c => <option value={c.label} label={displayCategory(c,vi)} />)}
   </datalist>}
   <p data-category-feedback role="status" aria-live="polite"></p>
