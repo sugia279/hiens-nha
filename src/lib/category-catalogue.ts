@@ -4,10 +4,15 @@ type Runtime = Pick<BackendRuntime, 'api' | 'current'>;
 const catalogues = new WeakMap<Runtime, ReturnType<typeof createCatalogue>>();
 function createCatalogue(runtime: Runtime) {
   let items = [...defaultCategories];
+  let activeHomePosts: ContentCategory[] = [];
+  const activeListeners = new Set<() => void>();
   const listeners = new Set<() => void>(), pending = new Map<string, Promise<ContentCategory>>();
   function notify() { listeners.forEach(fn => fn()); }
   return {
     items: () => items,
+    activeHomePosts: () => activeHomePosts,
+    subscribeActiveHomePosts(fn: () => void) { activeListeners.add(fn); fn(); return () => { activeListeners.delete(fn); }; },
+    setActiveHomePosts(categories: ContentCategory[]) { activeHomePosts = categories; activeListeners.forEach(fn => fn()); },
     subscribe(fn: () => void) { listeners.add(fn); fn(); return () => { listeners.delete(fn); }; },
     async refresh() {
       const rows = await runtime.api.contentCategories();

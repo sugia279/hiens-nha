@@ -135,3 +135,20 @@ Home's feed has a public category link row below its account controls. `All` rem
 ### Dependency audit compatibility (25 December 2026)
 
 The all-scope lockfile audit found seven advisories with the unchanged dependency tree. Keep Astro 7.4.12 and SVGO 4.1.0; avoid a forced Astro downgrade. The scoped SVGO selector overrides pin css-select 7.0.0, css-what 8.1.0, and its domutils 4.1.2; semver is pinned to 7.8.6. These selector versions cross SVGO's declared dependency ranges, so remove the overrides when compatible patched upstream versions are released, after re-running the audit, SVG selector regression, typecheck, builds, and CI. No advisory exclusions or quality-gate changes. The SVG regression checks ordinary selector matching and style inlining; the npm audit is a point-in-time package advisory check, not a comprehensive security assessment.
+
+### Home categories: active labels and autocomplete (2026-12-25)
+
+Home's category links derive from the primary category of posts in the existing
+permission-scoped, author-filtered feed. The registered taxonomy supplies stable
+IDs/translations, not membership; historical tags or unused registry entries
+must not add links. Category discovery reuses the first page and progressively
+reads remaining cursor pages without rendering their posts or changing the
+visible feed's pagination. Refresh, post edits/deletions and owner transitions
+invalidate the previous discovery; no schema/hosted backend change is needed.
+For a much larger archive, consider a separately reviewed server-side distinct
+category query to avoid scanning the feed.
+
+The Home composer uses an explicit touch/keyboard-friendly autocomplete of
+active Home categories, matching Vietnamese text with or without accents.
+New names can still be typed and are registered during post submission
+(not merely on focus/blur). Other taxonomy pickers are unchanged.

@@ -169,7 +169,7 @@ it('filters Home pages using the shared catalogue and preserves owner/public rea
  const stop=mountPublications(panel,runtime);
  try {
    await vi.waitFor(()=>expect(panel.querySelectorAll('.social-post-card')).toHaveLength(2));
-   expect(panel.querySelector('[data-home-category-filter] [aria-current="page"]')?.textContent).toBe('Tản mạn');
+   await vi.waitFor(()=>expect(panel.querySelector('[data-home-category-filter] [aria-current="page"]')?.textContent).toBe('Tản mạn'));
    expect(panel.querySelector<HTMLAnchorElement>('[data-home-category-id=""]')?.search).toBe('');
    expect(panel.querySelector('[data-home-category-id="family"]')).toBeNull();
    expect(panel.textContent).toContain('Private fixture');
@@ -180,7 +180,13 @@ it('filters Home pages using the shared catalogue and preserves owner/public rea
    expect(panel.querySelector('[data-feature-status]')?.textContent).toContain('Xem thêm');
    panel.querySelector<HTMLButtonElement>('[data-feature-more]')!.click();
    await vi.waitFor(()=>expect(panel.querySelectorAll('.social-post-card')).toHaveLength(1));
-   expect(api.publications.mock.calls.map(call=>call.slice(1))).toEqual([['mine',null],['public',null],['public','next']]);
+   expect(api.publications.mock.calls.map(call=>call.slice(1))).toEqual([['mine',null],['public',null],['public','next'],['public','next']]);
    expect(panel.querySelector('[data-feature-more]')?.hasAttribute('hidden')).toBe(true);
+   // Rename the last public post in the old category. Its historical tag is unchanged.
+   reflection.payload.category = 'Chia sẻ';
+   window.dispatchEvent(new Event('home-publication-published'));
+   await vi.waitFor(()=>expect(panel.querySelector('[data-home-category-id="label:chia sẻ"]')?.textContent).toBe('Chia sẻ'));
+   expect(panel.querySelector('[data-home-category-id="'+category.id+'"]')).toBeNull();
+   expect(panel.querySelectorAll('.social-post-card')).toHaveLength(0);
  } finally {stop();window.history.replaceState(null,'',previousUrl);}
 });

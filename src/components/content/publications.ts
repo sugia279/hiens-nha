@@ -12,6 +12,7 @@ import {
 import { mediaEmbed } from '../../../supabase/functions/_shared/domain/media-links.mjs';
 import { renderMarkdown } from './safe-preview';
 import { mountComments } from '../comments/controller';
+import { homePostCategory, homeCategoryFromId, matchesHomeCategory } from '../../lib/home-post-categories';
 import { categoryCatalogue } from '../../lib/category-catalogue';
 import { categoryTags, categoryLabel, defaultCategories, displayCategory, findCategory, matchesCategory } from '../../lib/content-categories';
 export function mountPublications(
@@ -51,9 +52,10 @@ export function mountPublications(
   const homeCategoryFilter = homeFeed ? panel.querySelector<HTMLElement>('[data-home-category-filter]') : null;
   const homeFilterId = () => new URLSearchParams(location.search).get('category');
   const catalogue = categoryCatalogue(runtime);
-  const stopHomeCategories = homeCategoryFilter ? catalogue.subscribe(() => {
-    const selected = homeFilterId();
-    const categories = catalogue.items().filter(category => category.scope === 'posts');
+  const stopHomeCategories = homeCategoryFilter ? catalogue.subscribeActiveHomePosts(() => {
+    const selectedId = homeFilterId();
+    const selected = selectedId ? homeCategoryFromId(selectedId, catalogue.items())?.id ?? selectedId : null;
+    const categories = catalogue.activeHomePosts();
     const active = document.activeElement?.getAttribute('data-home-category-id');
     const links = [{id: '', label: 'All'}, ...categories.map(category => ({id: category.id, label: displayCategory(category, vi)}))];
     homeCategoryFilter.replaceChildren(...links.map(category => {
@@ -85,6 +87,7 @@ export function mountPublications(
     current: Publication | null = null,
     cursor: string | null = null,
     historyCursor: string | null = null;
+  let homeCategoryGeneration = 0;
   let generation = 0,
     loading = false,
     writable = false,
@@ -185,6 +188,7 @@ export function mountPublications(
   }
   function populate(row: Publication | null) {
     generation++;
+    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
     loading = false;
     if (timer) clearTimeout(timer);
     current = row;
@@ -364,8 +368,11 @@ export function mountPublications(
     deleting.add(row.id);
     try{await action(row,'delete');}finally{deleting.delete(row.id);}
   }
+  function isHomeAuthor(row: Publication) {
+    return row.author_id === homeAuthorId || (runtime.current().user?.role === 'owner' && row.author_id === runtime.current().user?.id);
+  }
   function card(row: Publication) {
-    if (homeFeed && row.author_id !== homeAuthorId && !(runtime.current().user?.role==='owner'&&row.author_id===runtime.current().user?.id)) return;
+    if (homeFeed && !isHomeAuthor(row)) return;
     const el = document.createElement('article');
     el.className = 'publication-card';
     if (list.querySelector(`[data-publication-id="${row.id}"]`)) return;
@@ -490,17 +497,43 @@ export function mountPublications(
       if (tag === generation) fail(error);
     }
   }
+  // Scan the same permission-scoped feed for category names only, without rendering or
+  // retaining extra posts. Reuse the first page; subsequent pages remain independently paginated.
+  async function collectHomeCategories(first: Awaited<ReturnType<typeof runtime.api.publications>>, view: string, tag: number) {
+    const categories = new Map<string, ReturnType<typeof homePostCategory>>();
+    const visited = new Set<string>();
+    let page = first;
+    try {
+      // The catalogue supplies stable IDs and localized labels, not category membership.
+      if (typeof runtime.api.contentCategories === 'function') await catalogue.refresh().catch(() => {});
+      if (tag !== homeCategoryGeneration) return;
+      while (true) {
+        for (const row of page.items) {
+          if (!isHomeAuthor(row)) continue;
+          const category = homePostCategory(row.payload.category, catalogue.items());
+          if (category) categories.set(category.id, category);
+        }
+        catalogue.setActiveHomePosts([...categories.values()].filter((c): c is NonNullable<typeof c> => !!c));
+        const next = page.nextCursor;
+        if (!next || visited.has(next)) return;
+        visited.add(next);
+        page = await runtime.api.publications('posts', view, next);
+        if (tag !== homeCategoryGeneration) return;
+      }
+    } catch { /* The feed still works if a later category-discovery page fails. */ }
+  }
   async function load(append: boolean) {
     if (loading) return;
     loading = true;
     const tag = generation;
     try {
       const filterId = mode === 'list' ? (homeFeed ? homeFilterId() : panel.dataset.filterCategory ?? new URLSearchParams(location.search).get('category')) : null;
-      let filter = filterId ? categoryCatalogue(runtime).items().find(c => c.id === filterId && c.scope === feature) : undefined;
+      const findFilter = (id: string) => homeFeed ? homeCategoryFromId(id, catalogue.items()) : catalogue.items().find(c => c.id === id && c.scope === feature);
+      let filter = filterId ? findFilter(filterId) : undefined;
       if (filterId && !filter) {
         await categoryCatalogue(runtime).refresh();
         if (tag !== generation) return;
-        filter = categoryCatalogue(runtime).items().find(c => c.id === filterId && c.scope === feature);
+        filter = findFilter(filterId);
         if (!filter) { tell(copy('Không tìm thấy danh mục này.','Category not found.')); return; }
       }
       const view =
@@ -517,7 +550,11 @@ export function mountPublications(
       );
       if (tag !== generation) return;
       if (!append) { clearMedia();list.replaceChildren(); }
-      page.items.filter(row => !filter || matchesCategory(row.payload,filter)).forEach(card);
+      const matches = (row: Publication) => !filter || (homeFeed
+        ? matchesHomeCategory(row.payload.category, filter, catalogue.items())
+        : matchesCategory(row.payload, filter));
+      page.items.filter(matches).forEach(card);
+      if (homeCategoryFilter && !append) void collectHomeCategories(page, view, homeCategoryGeneration);
       if (homeFeed) {
         loadReactions(page.items.filter(row => row.published_revision && interactions.has(row.id)).map(row => row.id));
       }
@@ -531,7 +568,7 @@ export function mountPublications(
       ) {
         const legacy = await runtime.api.publication('posts', oldId);
         if (tag !== generation) return;
-        if (!homeFeed || !filter || matchesCategory(legacy.payload, filter)) card(legacy);
+        if (!homeFeed || matches(legacy)) card(legacy);
       }
       if (oldId)
         document
@@ -550,6 +587,7 @@ export function mountPublications(
   function displayFilter(label: string) { return copy('Danh mục: ','Category: ') + label; }
   async function reload() {
     generation++;
+    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
     loading = false;
     clearMedia();
     list.replaceChildren();
@@ -735,6 +773,7 @@ export function mountPublications(
   return () => {
     generation++;
     stopHomeCategories?.();
+    if (homeCategoryFilter) { homeCategoryGeneration++; catalogue.setActiveHomePosts([]); }
     if (timer) clearTimeout(timer);
     window.removeEventListener('home-publication-published', refreshHome);
     composerEvents.abort();
